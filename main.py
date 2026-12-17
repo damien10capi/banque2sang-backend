@@ -343,6 +343,23 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+class MessageCreate(BaseModel):
+    expediteur_id: str
+    contenu: str
+
+@app.post("/api/v1/conversations/{conv_id}/messages")
+async def post_message_http(conv_id: str, data: MessageCreate):
+    db = SessionLocal()
+    try:
+        msg = Message(conversation_id=conv_id, expediteur_id=data.expediteur_id, contenu=data.contenu)
+        db.add(msg)
+        db.commit()
+    finally:
+        db.close()
+    payload = {"expediteur_id": data.expediteur_id, "contenu": data.contenu}
+    await manager.broadcast(conv_id, payload)
+    return payload
+
 @app.websocket("/ws/chat/{conv_id}")
 async def websocket_chat(ws: WebSocket, conv_id: str, db: Session = Depends(get_db)):
     await manager.connect(conv_id, ws)
