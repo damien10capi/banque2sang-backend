@@ -290,6 +290,22 @@ def share_phone(conv_id: str, user: User = Depends(get_current_user), db: Sessio
     conv.telephone_donneur_partage = True
     db.commit()
     return {"telephone_partage": True, "telephone_reel": user.telephone}
+@app.get("/api/v1/my-conversations")
+def get_my_conversations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    convs = db.query(Conversation).filter(Conversation.donneur_id == user.id).order_by(Conversation.cree_le.desc()).all()
+    resultat = []
+    for c in convs:
+        demandeur = db.query(User).filter(User.id == c.demandeur_id).first()
+        dernier_msg = db.query(Message).filter(Message.conversation_id == c.id).order_by(Message.envoye_le.desc()).first()
+        if demandeur:
+            resultat.append({
+                "conversation_id": c.id,
+                "demandeur_nom": f"{demandeur.prenom} {demandeur.nom}",
+                "motif_urgence": demandeur.motif_urgence or "Urgence médicale",
+                "dernier_message": dernier_msg.contenu if dernier_msg else "Nouvelle demande de contact",
+                "telephone_partage": c.telephone_donneur_partage
+            })
+    return resultat
 
 @app.get("/api/v1/conversations/{conv_id}")
 def get_conversation_details(conv_id: str, db: Session = Depends(get_db)):
